@@ -1,0 +1,50 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Горизонт · Лаборатория RAG</title>
+  <link rel="stylesheet" href="/static/style.css">
+  <script defer src="/static/main.js"></script>
+</head>
+<body>
+<header><div class="wrap bar">
+  <strong><svg width="32" height="32" viewBox="0 0 32 32" aria-hidden="true"><rect width="32" height="32" rx="9" fill="#65e4c4"/><path d="M6 17a10 10 0 0 1 20 0M5 21h22M10 25h12" stroke="#122949" fill="none" stroke-width="2.6"/></svg>Горизонт</strong>
+  <span>Учебный банк</span><a href="/docs" target="_blank" rel="noopener">API ↗</a>
+</div></header>
+<main class="wrap">
+<div class="intro"><h1>Лаборатория RAG</h1><div id="count"></div></div>
+<div class="panel">
+  <div class="toolbar">
+    <label>Метод<select id="method"></select></label>
+    <label>Top K<select id="k"></select></label>
+    <label class="inline"><input type="checkbox" id="gen"> Ответ LLM</label>
+    <button id="selected" disabled>Выбранные</button>
+    <button id="all" class="primary" disabled>Запустить все</button>
+    <button id="stop" hidden>Остановить</button>
+  </div>
+  <div id="environment"></div>
+  <div id="metrics"></div>
+  <div id="progress" role="status"></div>
+  <details id="history"><summary>Сравнить прогоны</summary>
+    <div class="actions"><span>Общие вопросы текущей выборки с тем же режимом «Ответ LLM»</span><button id="save">Скачать JSON</button></div>
+    <div id="comparisons"></div>
+  </details>
+</div>
+<div class="layout">
+  <aside class="panel"><div class="filters">
+    <select id="group" aria-label="Группа вопросов"></select>
+    <input id="filter" type="search" aria-label="Найти обращение" placeholder="Поиск по тексту или номеру">
+    <label class="inline"><input type="checkbox" id="check"> Выбрать видимые <span id="visible"></span></label>
+  </div><nav id="list" aria-label="Обращения"></nav></aside>
+  <section>
+    <form class="panel">
+      <div class="actions"><label class="label" for="question" id="qid">Вопрос клиента</label><span id="status"></span></div>
+      <textarea id="question" maxlength="2000" rows="3" required></textarea>
+      <div class="actions"><button id="restore" type="button" class="link">Вернуть исходный текст</button>
+      <button id="submit" class="primary" disabled>Запустить вопрос →</button></div>
+    </form>
+    <div id="detail"></div>
+  </section>
+</div>
+</main></body></html>
