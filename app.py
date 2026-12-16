@@ -19,6 +19,14 @@ app.mount("/static", StaticFiles(directory=static), name="static")
 docs = {s["id"].split(":")[0]: s["path"] for s in rag.CHUNKS}
 methods = {"vector": ("Бейзлайн · векторы", student.search)}
 agents = {}
+questions = evaluation.QUESTIONS.copy()
+refusals = {}
+for case in evaluation.rows("refusals.jsonl"):
+    qid = case["id"]
+    if qid in questions:
+        raise ValueError(f"Повторный номер вопроса {qid}")
+    questions[qid] = dict(id=qid, question=case["question"], set="refusal", group="Нет ответа в базе")
+    refusals[qid] = case["reason"]
 
 for name, fn in student.METHODS.items():
     methods["student-" + name] = (name, fn)
@@ -52,7 +60,7 @@ def document(code: str):
 def info():
     return dict(documents=len(docs), chunks=len(rag.CHUNKS), model=provider.MODEL if provider.KEY else None,
                 embedding=provider.EMBED,
-                mode="vector", questions=list(evaluation.QUESTIONS.values()),
+                mode="vector", questions=list(questions.values()),
                 methods=[dict(id=k, label=v[0], agent=k in agents,
                               ready=callable(v[1]))
                          for k, v in {**methods, **agents}.items()])
@@ -60,7 +68,7 @@ def info():
 
 @app.post("/api/ask")
 def ask(query: Question):
-    if query.qid is not None and evaluation.QUESTIONS.get(query.qid, {}).get("question") != query.question:
+    if query.qid is not None and questions.get(query.qid, {}).get("question") != query.question:
         raise HTTPException(422, "Для проверки используйте исходный вопрос без изменений.")
     if query.mode not in methods and query.mode not in agents:
         raise HTTPException(422, "Неизвестный метод.")
@@ -107,8 +115,11 @@ def run_query(query):
     cited = {uid for group in re.findall(r"\[([^\[\]]+)\]", result.get("answer") or "")
              for uid in re.findall(r"\b[A-Z]+-\d+:\d+\b", group)}
     sources = [dict(s, cited=s["id"] in cited) for s in result["sources"]]
+    # Эталон отказа открываем только после генерации. Для него нет контрольных цитат.
+    if query.qid in refusals:
+        result["refusal_reason"] = refusals[query.qid]
     result.update(sources=sources, unknown_citations=sorted(set(cited) - {s["id"] for s in sources}),
-                  evaluation=evaluation.evaluate(query.qid, sources) if query.qid else None,
+                  evaluation=evaluation.evaluate(query.qid, sources) if query.qid in evaluation.QUESTIONS else None,
                   mode=query.mode, generation_error=generation_error, elapsed_ms=round((perf_counter()-start)*1000))
     return result
 

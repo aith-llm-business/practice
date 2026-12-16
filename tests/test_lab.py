@@ -33,8 +33,11 @@ def test_documents_and_questions():
     assert len({c["id"] for c in rag.CHUNKS}) == info["chunks"]
     ids = {q["id"] for q in info["questions"]}
     assert len(ids) == len(info["questions"])
-    assert ids == evaluation.QUOTES.keys()
-    common = [q["id"] for q in info["questions"] if q["set"] != "agent"]
+    negative = [q["id"] for q in info["questions"] if q["set"] == "refusal"]
+    assert negative == [f"N{i:02}" for i in range(1, 11)]
+    assert ids == evaluation.QUOTES.keys() | set(negative)
+    assert not set(negative).intersection(evaluation.QUOTES)
+    common = [q["id"] for q in info["questions"] if q["set"] in ("control", "challenge")]
     chains = [q["id"] for q in info["questions"] if q["set"] == "agent"]
     assert common == [f"Q{i:02}" for i in range(1, 41)]
     assert chains == ["A01", "A02", "A03", "A04"]
@@ -48,6 +51,7 @@ def test_documents_and_questions():
     assert client.get("/docs-bank/gold").status_code == 404
     assert client.get("/.env").status_code == 404
     assert client.get("/eval/quotes.jsonl").status_code == 404
+    assert client.get("/eval/refusals.jsonl").status_code == 404
     assert client.get("/").status_code == 200
     assert client.get("/static/main.js").status_code == 200
 
@@ -85,9 +89,36 @@ def test_questions_and_sources(monkeypatch):
         data = client.post("/api/ask", json={"question": case["question"], "qid":case["id"], "generate":False}).json()
         assert data["answer"] is None
         assert len(data["sources"]) == 2
-        assert data["evaluation"]["total"] > 0
+        if case["set"] == "refusal":
+            assert data["evaluation"] is None and data["refusal_reason"]
+            assert "refusal_ok" not in data
+        else:
+            assert data["evaluation"]["total"] > 0
+            assert "refusal_reason" not in data
         assert all(s["text"] and not s["cited"] for s in data["sources"])
     assert client.post("/api/ask", json={"question":"Другое","qid":"Q01"}).status_code == 422
+
+
+@pytest.mark.parametrize("answer", ["Нет сведений о сроках в Самаре.", "Доставка займёт два дня."])
+def test_refusal_is_reviewed_after_generation(monkeypatch, recorder, answer):
+    question = app.questions["N01"]["question"]
+    source = next(s for s in rag.CHUNKS if s["id"] == "DLV-16:1")
+    search = Mock(return_value=[source])
+    monkeypatch.setitem(app.methods, "vector", ("Тест", search))
+    chat = Mock(return_value={"content": answer})
+    monkeypatch.setattr(provider, "chat", chat)
+    response = client.post("/api/ask", json={"qid": "N01", "question": question})
+    assert response.status_code == 200
+    row = response.json()
+    search.assert_called_once_with(question, 2)
+    assert row["answer"] == answer and row["evaluation"] is None
+    assert row["refusal_reason"] == app.refusals["N01"] and "refusal_ok" not in row
+    recorder["rag_request"].score_trace.assert_not_called()
+    # Модель должна получить ровно те же сообщения, что и при вводе вопроса вручную.
+    custom = client.post("/api/ask", json={"question": question}).json()
+    assert "refusal_reason" not in custom
+    assert chat.call_args_list[0] == chat.call_args_list[1]
+    assert client.post("/api/ask", json={"qid":"N01", "question":"Подмена"}).status_code == 422
 
 
 @pytest.mark.skipif(student.search is None, reason="После задания 1 проверим функцию search")

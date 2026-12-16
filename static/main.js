@@ -10,9 +10,10 @@ const currentKey = () => [method().id,k(),$('gen').checked].join('/');
 const results = () => runs[currentKey()]?.rows || {};
 const original = () => $('question').value.trim() === focusQ.question;
 const practice = new Set(['Q01','Q02','Q05','Q36','Q37','Q40']);
+const isMain = q => q.set === 'control' || q.set === 'challenge';
 function inGroup(q) {
   const group = $('group').value;
-  if (group === 'main') return q.set !== 'agent';
+  if (group === 'main') return isMain(q);
   if (group === 'practice') return practice.has(q.id);
   return !group || group === q.group;
 }
@@ -22,6 +23,12 @@ const visible = () => info.questions.filter(q =>
 
 function badge(row) {
   if (row?.error) return el('span','Ошибка','badge error');
+  if (row?.refusal_reason) {
+    if (row.generation_error) return el('span','Ошибка LLM','badge error');
+    if (!row.answer) return el('span','Без генерации','badge');
+    if (row.refusal_ok == null) return el('span','Оцените ответ','badge part');
+    return row.refusal_ok ? el('span','✓ Отказ','badge hit') : el('span','Ошибка ответа','badge miss');
+  }
   const ev = row?.evaluation;
   return ev ? el('span',(ev.complete?'✓ ':'')+ev.found+'/'+ev.total,
     'badge '+(ev.complete?'hit':ev.found?'part':'miss')) : el('span','—','badge');
@@ -35,11 +42,8 @@ function counts(rows, ids) {
 
 function ratio(a,b) { return b ? Math.round(100*a/b)+'% · '+a+'/'+b : '—'; }
 
-function metrics() {
-  const ids = visible().map(q=>q.id);
-  const c = counts(results(),ids);
-  $('metrics').replaceChildren();
-  for (const [label,a,b] of [['Проверено вопросов',c.n,ids.length],['Цитат найдено',c.found,c.total],['Все цитаты найдены',c.hits,c.n]]) {
+function addMetrics(items) {
+  for (const [label,a,b] of items) {
     const div=el('div','','metric');
     const bar=el('div','','meter');
     const fill=el('i');
@@ -48,18 +52,47 @@ function metrics() {
     div.append(el('small',label),el('strong',ratio(a,b)),bar);
     $('metrics').append(div);
   }
-  const sets = Object.values(runs).filter(r=>r.generate === $('gen').checked && counts(r.rows,ids).n);
-  const common = ids.filter(id=>sets.every(r=>r.rows[id]?.evaluation));
+}
+
+function comparison(ids, refusal) {
+  const scored = row => refusal ? row?.refusal_ok != null : !!row?.evaluation;
+  const sets = Object.values(runs).filter(r=>r.generate === $('gen').checked && ids.some(id=>scored(r.rows[id])));
+  const common = ids.filter(id=>sets.every(r=>scored(r.rows[id])));
+  if (!sets.length || !common.length) return;
   const table=el('table'), tr=el('tr');
-  for (const h of ['Метод','Вопросов','Цитаты','Полная выдача']) tr.append(el('th',h));
+  const headers=refusal ? ['Метод','Оценено','Корректные отказы'] : ['Метод','Вопросов','Цитаты','Полная выдача'];
+  for (const h of headers) tr.append(el('th',h));
   table.append(tr);
   for (const r of sets) {
     const row=el('tr'), v=counts(r.rows,common);
-    for(const value of [r.name,v.n,ratio(v.found,v.total),ratio(v.hits,v.n)]) row.append(el('td',value));
+    const cells=refusal ? [r.name,common.length,ratio(common.filter(id=>r.rows[id].refusal_ok).length,common.length)]
+                        : [r.name,v.n,ratio(v.found,v.total),ratio(v.hits,v.n)];
+    for(const value of cells) row.append(el('td',value));
     table.append(row);
   }
-  $('comparisons').replaceChildren(sets.length && common.length ? table :
-    el('p','Запустите одни и те же вопросы в разных режимах.'));
+  $('comparisons').append(table);
+}
+
+function metrics() {
+  const subset=visible(), rows=results();
+  const ids=subset.filter(q=>q.set!=='refusal').map(q=>q.id);
+  const negative=subset.filter(q=>q.set==='refusal').map(q=>q.id);
+  $('metrics').replaceChildren();
+  $('comparisons').replaceChildren();
+  if (ids.length) {
+    const c=counts(rows,ids);
+    addMetrics([['Проверено вопросов',c.n,ids.length],['Цитат найдено',c.found,c.total],['Все цитаты найдены',c.hits,c.n]]);
+    comparison(ids,false);
+  }
+  if (negative.length) {
+    const answers=negative.map(id=>rows[id]).filter(r=>r?.answer && !r.generation_error);
+    const reviewed=answers.filter(r=>r.refusal_ok!=null);
+    addMetrics([['Ответы LLM · проверка отказа',answers.length,negative.length],
+      ['Оценено вручную',reviewed.length,answers.length],
+      ['Корректные отказы',reviewed.filter(r=>r.refusal_ok).length,reviewed.length]]);
+    comparison(negative,true);
+  }
+  if (!$('comparisons').children.length) $('comparisons').append(el('p','Для сравнения нужны оценки на одних и тех же вопросах.'));
 }
 
 function controls() {
@@ -142,6 +175,10 @@ function detail() {
   $('status').replaceChildren(badge(result));
   $('detail').replaceChildren();
   if (!result) {
+    if (original() && focusQ.set==='refusal') {
+      section('Проверка отказа').append(el('p','Включите «Ответ LLM» и запустите вопрос. Проверьте, указала ли модель, каких данных ей не хватает. Похожие фрагменты могут относиться к другой дате или продукту.'));
+      return;
+    }
     const card=section('Как читать результаты');
     card.append(el('p','Выберите обращения слева и запустите поиск. Зелёная отметка означает, что в выдаче есть все контрольные цитаты. Ответ модели проверяйте отдельно.','meta'));
     return;
@@ -160,6 +197,26 @@ function detail() {
   if (result.trace?.length) {
     const trace=section('Шаги решения');
     result.trace.forEach((t,i)=>trace.append(el('p',(i+1)+'. '+t.step),el('p',t.detail,'meta')));
+  }
+  if (result.refusal_reason) {
+    const review=section('Проверка отказа');
+    review.append(el('p',result.refusal_reason));
+    if (result.answer && !result.generation_error) {
+      review.append(el('p','Засчитайте отказ, если модель объяснила, чего не знает, и не выдала догадку за факт.','meta'));
+      const select=el('select');
+      select.setAttribute('aria-label','Оценка отказа');
+      select.add(new Option('Оцените ответ…',''));
+      select.add(new Option('Корректный отказ','yes'));
+      select.add(new Option('Ошибка ответа','no'));
+      select.value=result.refusal_ok==null ? '' : result.refusal_ok ? 'yes' : 'no';
+      select.onchange=()=>{
+        result.refusal_ok=select.value==='' ? null : select.value==='yes';
+        persist(); list(); $('status').replaceChildren(badge(result));
+      };
+      review.append(select);
+    } else {
+      review.append(el('p','Для оценки нужен ответ модели. Включите «Ответ LLM» и повторите запрос.','meta'));
+    }
   }
   if (ev) {
     const evidence=section('Эталонные цитаты · '+ev.found+' из '+ev.total);
@@ -235,13 +292,14 @@ function switchMode() {
 
 async function init() {
   info=await (await fetch('/api/info')).json();
-  storage='horizon-lab-4:'+info.questions.length+':'+info.embedding+':'+info.model;
+  // Сохраняем доступ к прогонам семинара 3 после добавления вопросов на отказ.
+  storage='horizon-lab-4:'+info.questions.filter(q=>q.set!=='refusal').length+':'+info.embedding+':'+info.model;
   try {runs=JSON.parse(localStorage.getItem(storage))||{};} catch {runs={};}
   $('count').textContent='14 декабря 2026 · Документов: '+info.documents+' · Фрагментов: '+info.chunks;
   for(const m of info.methods) $('method').add(new Option(m.label+(!m.ready?' · задание 1':!info.model?' · нужен ключ':''),m.id));
   for(let n=1;n<=12;n++) $('k').add(new Option(n,n,false,n===2));
   $('gen').checked=false;
-  const n=info.questions.filter(q=>q.set!=='agent').length;
+  const n=info.questions.filter(isMain).length;
   $('group').add(new Option('Основной набор · '+n,'main'));
   $('group').add(new Option('Разбор · '+practice.size+' вопросов','practice'));
   if (info.questions.length>n) $('group').add(new Option('Все группы · '+info.questions.length,''));
