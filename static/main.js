@@ -149,6 +149,11 @@ function detail() {
   if (result.error) {section('Запрос не выполнен').append(el('p',result.error,'fail')); return;}
   const ev=result.evaluation;
   const answer=section('Ответ модели');
+  if (result.langfuse_url && /^https?:\/\//i.test(result.langfuse_url)) {
+    const link=el('a','Открыть трейс в Langfuse ↗');
+    link.href=result.langfuse_url;link.target='_blank';link.rel='noopener noreferrer';
+    answer.append(link);
+  }
   answer.append(el('p',result.answer || result.generation_error || 'Поиск без генерации.',result.generation_error?'fail':''));
   if (result.unknown_citations.length) answer.append(el('p','Ссылки вне контекста: '+result.unknown_citations.join(', '),'fail'));
   answer.append(el('p','Поиск: '+result.search_ms+' мс · Генерация: '+result.generation_ms+' мс · Всего: '+result.elapsed_ms+' мс','meta'));

@@ -11,6 +11,7 @@ import evaluation
 import provider
 import rag
 import student
+import tracing
 
 app = FastAPI(title="Горизонт · Лаборатория RAG")
 static = provider.ROOT / "static"
@@ -69,15 +70,27 @@ def ask(query: Question):
         raise HTTPException(501, "Поручите агенту выполнить tasks/01-vector.md и перезапустите сервер.")
     if not provider.KEY:
         raise HTTPException(503, "Добавьте OPENROUTER_API_KEY в .env и перезапустите сервер.")
+    metadata = dict(qid=query.qid, method=query.mode, top_k=query.top_k, generate=query.generate)
+    with tracing.observe("rag_request", "chain", input=query.question, metadata=metadata) as span:
+        result = run_query(query)
+        tracing.finish(span, result)
+        return result
+
+
+def run_query(query):
     generation_error = None
     start = perf_counter()
     try:
         if query.mode in agents:
-            result = agents[query.mode][1](query.question, query.top_k)
+            with tracing.observe("agent", "agent", input=query.question) as agent:
+                result = agents[query.mode][1](query.question, query.top_k)
+                tracing.update(agent, output={"sources": result["sources"], "steps": result.get("trace")})
         else:
-            raw = methods[query.mode][1](query.question, query.top_k)
-            result = raw if isinstance(raw, dict) else dict(sources=raw)
-            result["sources"] = result["sources"][:query.top_k]
+            with tracing.observe("retrieval", "retriever", input=query.question) as retrieval:
+                raw = methods[query.mode][1](query.question, query.top_k)
+                result = raw if isinstance(raw, dict) else dict(sources=raw)
+                result["sources"] = result["sources"][:query.top_k]
+                tracing.update(retrieval, output=result["sources"])
             found = perf_counter()
             answer = None
             if query.generate:

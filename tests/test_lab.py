@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from unittest.mock import Mock
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -7,12 +10,14 @@ import provider
 import rag
 import student
 import evaluation
+import tracing
 
 client = TestClient(app.app)
 
 
 @pytest.fixture(autouse=True)
 def isolate_api(monkeypatch, tmp_path):
+    monkeypatch.setattr(tracing, "client", lambda: None)
     monkeypatch.setattr(provider, "KEY", "")
     monkeypatch.setattr(provider, "CACHE", tmp_path)
 
@@ -182,3 +187,92 @@ def test_evidence():
     assert not evaluate("Q01", [wrong])["complete"]
     assert not evaluate("Q01", [dict(right, text="350 ₽")])["complete"]
     assert evaluate("Q01", [right,right])["found"] == 1
+
+
+@pytest.fixture
+def recorder(monkeypatch):
+    sdk = Mock()
+    sdk.get_trace_url.return_value = "https://example.org/project/demo/traces/abc"
+    spans = {}
+    stack = []
+
+    @contextmanager
+    def observe(name, as_type, **fields):
+        span = Mock(trace_id="abc", kind=as_type, fields=fields, parent_name=stack[-1] if stack else None)
+        spans[name] = span
+        stack.append(name)
+        try:
+            yield span
+        finally:
+            stack.pop()
+
+    sdk.start_as_current_observation = observe
+    monkeypatch.setattr(tracing, "client", lambda: sdk)
+    monkeypatch.setattr(provider, "KEY", "test-token")
+    return spans
+
+
+def test_traced_search_and_chat(monkeypatch, recorder):
+    def fake(endpoint, **payload):
+        if endpoint == "embeddings":
+            return {"data": [{"index": 0, "embedding": [0.2, 0.3]}]}
+        return {"choices": [{"message": {"content": "Нужна проверка."}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.001}}
+
+    def search(question, k):
+        provider.embeddings([question])
+        return [s for s in rag.CHUNKS if s["id"] == "CARD-01:1"]
+
+    monkeypatch.setattr(provider, "request", fake)
+    monkeypatch.setitem(app.methods, "vector", ("Тест", search))
+    data = client.post("/api/ask", json={"qid": "Q37", "question": evaluation.QUESTIONS["Q37"]["question"]}).json()
+    assert data["langfuse_url"].endswith("/abc")
+    root = recorder["rag_request"]
+    assert root.fields["metadata"] == dict(qid="Q37", method="vector", top_k=2, generate=True)
+    assert recorder["retrieval"].parent_name == "rag_request"
+    assert recorder["embeddings"].parent_name == "retrieval"
+    assert recorder["embeddings"].update.call_args.kwargs["output"] == {"count": 1, "dimensions": 2}
+    generation = recorder["chat"]
+    assert generation.parent_name == "rag_request" and generation.kind == "generation"
+    assert "CARD-01:1" in generation.fields["input"][1]["content"]
+    generation.update.assert_called_once_with(output={"content": data["answer"]},
+        usage_details={"input": 10, "output": 5, "total": 15}, cost_details={"total": 0.001})
+    assert {c.kwargs["name"]: c.kwargs["value"] for c in root.score_trace.call_args_list} == {
+        "hit": 1, "quote_recall": 0.5, "complete": 0}
+
+
+def test_agent_tool_calls(monkeypatch, recorder):
+    msg = {"tool_calls": [{"function": {"name": "search", "arguments": "{}"}}]}
+    monkeypatch.setattr(provider, "request", lambda *a, **kw: {"choices": [{"message": msg}]})
+
+    def agent(question, k):
+        provider.chat([{"role": "user", "content": question}])
+        return {"sources": [], "answer": "Нет данных."}
+
+    monkeypatch.setitem(app.agents, "test-agent", ("Тест", agent))
+    response = client.post("/api/ask", json={"mode": "test-agent", "question": "Тест"})
+    assert response.status_code == 200
+    assert recorder["agent"].parent_name == "rag_request"
+    assert recorder["chat"].parent_name == "agent"
+    assert recorder["chat"].update.call_args.kwargs["output"] == msg
+    recorder["rag_request"].score_trace.assert_not_called()
+
+
+def test_tracing_failure_does_not_repeat_generation(monkeypatch):
+    monkeypatch.setattr(provider, "KEY", "test-token")
+    monkeypatch.setattr(tracing, "client", Mock(side_effect=RuntimeError("offline")))
+    request = Mock(return_value={"choices": [{"message": {"content": "Ответ"}}]})
+    monkeypatch.setattr(provider, "request", request)
+    monkeypatch.setitem(app.methods, "vector", ("Тест", lambda q, k: []))
+    result = client.post("/api/ask", json={"question": "Тест"}).json()
+    assert result["answer"] == "Ответ" and "langfuse_url" not in result
+    request.assert_called_once()
+
+
+def test_generation_error_keeps_retrieval(monkeypatch, recorder):
+    monkeypatch.setattr(provider, "request", Mock(side_effect=provider.ProviderError("HTTP 429")))
+    monkeypatch.setitem(app.methods, "vector", ("Тест", lambda q, k: rag.CHUNKS[:k]))
+    result = client.post("/api/ask", json={"question": "Тест"}).json()
+    assert result["generation_error"] == "HTTP 429" and len(result["sources"]) == 2
+    assert recorder["chat"].update.call_args.kwargs["level"] == "ERROR"
+    assert recorder["rag_request"].update.call_args.kwargs["level"] == "ERROR"
