@@ -1,3 +1,6 @@
+from contextlib import contextmanager
+from unittest.mock import Mock
+
 import httpx
 import pytest
 from fastapi.testclient import TestClient
@@ -7,12 +10,14 @@ import provider
 import rag
 import student
 import evaluation
+import tracing
 
 client = TestClient(app.app)
 
 
 @pytest.fixture(autouse=True)
 def isolate_api(monkeypatch, tmp_path):
+    monkeypatch.setattr(tracing, "client", lambda: None)
     monkeypatch.setattr(provider, "KEY", "")
     monkeypatch.setattr(provider, "CACHE", tmp_path)
 
@@ -28,8 +33,11 @@ def test_documents_and_questions():
     assert len({c["id"] for c in rag.CHUNKS}) == info["chunks"]
     ids = {q["id"] for q in info["questions"]}
     assert len(ids) == len(info["questions"])
-    assert ids == evaluation.QUOTES.keys()
-    common = [q["id"] for q in info["questions"] if q["set"] != "agent"]
+    negative = [q["id"] for q in info["questions"] if q["set"] == "refusal"]
+    assert negative == [f"N{i:02}" for i in range(1, 11)]
+    assert ids == evaluation.QUOTES.keys() | set(negative)
+    assert not set(negative).intersection(evaluation.QUOTES)
+    common = [q["id"] for q in info["questions"] if q["set"] in ("control", "challenge")]
     chains = [q["id"] for q in info["questions"] if q["set"] == "agent"]
     assert common == [f"Q{i:02}" for i in range(1, 41)]
     assert chains == ["A01", "A02", "A03", "A04"]
@@ -43,6 +51,7 @@ def test_documents_and_questions():
     assert client.get("/docs-bank/gold").status_code == 404
     assert client.get("/.env").status_code == 404
     assert client.get("/eval/quotes.jsonl").status_code == 404
+    assert client.get("/eval/refusals.jsonl").status_code == 404
     assert client.get("/").status_code == 200
     assert client.get("/static/main.js").status_code == 200
 
@@ -80,9 +89,36 @@ def test_questions_and_sources(monkeypatch):
         data = client.post("/api/ask", json={"question": case["question"], "qid":case["id"], "generate":False}).json()
         assert data["answer"] is None
         assert len(data["sources"]) == 2
-        assert data["evaluation"]["total"] > 0
+        if case["set"] == "refusal":
+            assert data["evaluation"] is None and data["refusal_reason"]
+            assert "refusal_ok" not in data
+        else:
+            assert data["evaluation"]["total"] > 0
+            assert "refusal_reason" not in data
         assert all(s["text"] and not s["cited"] for s in data["sources"])
     assert client.post("/api/ask", json={"question":"Другое","qid":"Q01"}).status_code == 422
+
+
+@pytest.mark.parametrize("answer", ["Нет сведений о сроках в Самаре.", "Доставка займёт два дня."])
+def test_refusal_is_reviewed_after_generation(monkeypatch, recorder, answer):
+    question = app.questions["N01"]["question"]
+    source = next(s for s in rag.CHUNKS if s["id"] == "DLV-16:1")
+    search = Mock(return_value=[source])
+    monkeypatch.setitem(app.methods, "vector", ("Тест", search))
+    chat = Mock(return_value={"content": answer})
+    monkeypatch.setattr(provider, "chat", chat)
+    response = client.post("/api/ask", json={"qid": "N01", "question": question})
+    assert response.status_code == 200
+    row = response.json()
+    search.assert_called_once_with(question, 2)
+    assert row["answer"] == answer and row["evaluation"] is None
+    assert row["refusal_reason"] == app.refusals["N01"] and "refusal_ok" not in row
+    recorder["rag_request"].score_trace.assert_not_called()
+    # Модель должна получить ровно те же сообщения, что и при вводе вопроса вручную.
+    custom = client.post("/api/ask", json={"question": question}).json()
+    assert "refusal_reason" not in custom
+    assert chat.call_args_list[0] == chat.call_args_list[1]
+    assert client.post("/api/ask", json={"qid":"N01", "question":"Подмена"}).status_code == 422
 
 
 @pytest.mark.skipif(student.search is None, reason="После задания 1 проверим функцию search")
@@ -182,3 +218,92 @@ def test_evidence():
     assert not evaluate("Q01", [wrong])["complete"]
     assert not evaluate("Q01", [dict(right, text="350 ₽")])["complete"]
     assert evaluate("Q01", [right,right])["found"] == 1
+
+
+@pytest.fixture
+def recorder(monkeypatch):
+    sdk = Mock()
+    sdk.get_trace_url.return_value = "https://example.org/project/demo/traces/abc"
+    spans = {}
+    stack = []
+
+    @contextmanager
+    def observe(name, as_type, **fields):
+        span = Mock(trace_id="abc", kind=as_type, fields=fields, parent_name=stack[-1] if stack else None)
+        spans[name] = span
+        stack.append(name)
+        try:
+            yield span
+        finally:
+            stack.pop()
+
+    sdk.start_as_current_observation = observe
+    monkeypatch.setattr(tracing, "client", lambda: sdk)
+    monkeypatch.setattr(provider, "KEY", "test-token")
+    return spans
+
+
+def test_traced_search_and_chat(monkeypatch, recorder):
+    def fake(endpoint, **payload):
+        if endpoint == "embeddings":
+            return {"data": [{"index": 0, "embedding": [0.2, 0.3]}]}
+        return {"choices": [{"message": {"content": "Нужна проверка."}}],
+                "usage": {"prompt_tokens": 10, "completion_tokens": 5, "total_tokens": 15, "cost": 0.001}}
+
+    def search(question, k):
+        provider.embeddings([question])
+        return [s for s in rag.CHUNKS if s["id"] == "CARD-01:1"]
+
+    monkeypatch.setattr(provider, "request", fake)
+    monkeypatch.setitem(app.methods, "vector", ("Тест", search))
+    data = client.post("/api/ask", json={"qid": "Q37", "question": evaluation.QUESTIONS["Q37"]["question"]}).json()
+    assert data["langfuse_url"].endswith("/abc")
+    root = recorder["rag_request"]
+    assert root.fields["metadata"] == dict(qid="Q37", method="vector", top_k=2, generate=True)
+    assert recorder["retrieval"].parent_name == "rag_request"
+    assert recorder["embeddings"].parent_name == "retrieval"
+    assert recorder["embeddings"].update.call_args.kwargs["output"] == {"count": 1, "dimensions": 2}
+    generation = recorder["chat"]
+    assert generation.parent_name == "rag_request" and generation.kind == "generation"
+    assert "CARD-01:1" in generation.fields["input"][1]["content"]
+    generation.update.assert_called_once_with(output={"content": data["answer"]},
+        usage_details={"input": 10, "output": 5, "total": 15}, cost_details={"total": 0.001})
+    assert {c.kwargs["name"]: c.kwargs["value"] for c in root.score_trace.call_args_list} == {
+        "hit": 1, "quote_recall": 0.5, "complete": 0}
+
+
+def test_agent_tool_calls(monkeypatch, recorder):
+    msg = {"tool_calls": [{"function": {"name": "search", "arguments": "{}"}}]}
+    monkeypatch.setattr(provider, "request", lambda *a, **kw: {"choices": [{"message": msg}]})
+
+    def agent(question, k):
+        provider.chat([{"role": "user", "content": question}])
+        return {"sources": [], "answer": "Нет данных."}
+
+    monkeypatch.setitem(app.agents, "test-agent", ("Тест", agent))
+    response = client.post("/api/ask", json={"mode": "test-agent", "question": "Тест"})
+    assert response.status_code == 200
+    assert recorder["agent"].parent_name == "rag_request"
+    assert recorder["chat"].parent_name == "agent"
+    assert recorder["chat"].update.call_args.kwargs["output"] == msg
+    recorder["rag_request"].score_trace.assert_not_called()
+
+
+def test_tracing_failure_does_not_repeat_generation(monkeypatch):
+    monkeypatch.setattr(provider, "KEY", "test-token")
+    monkeypatch.setattr(tracing, "client", Mock(side_effect=RuntimeError("offline")))
+    request = Mock(return_value={"choices": [{"message": {"content": "Ответ"}}]})
+    monkeypatch.setattr(provider, "request", request)
+    monkeypatch.setitem(app.methods, "vector", ("Тест", lambda q, k: []))
+    result = client.post("/api/ask", json={"question": "Тест"}).json()
+    assert result["answer"] == "Ответ" and "langfuse_url" not in result
+    request.assert_called_once()
+
+
+def test_generation_error_keeps_retrieval(monkeypatch, recorder):
+    monkeypatch.setattr(provider, "request", Mock(side_effect=provider.ProviderError("HTTP 429")))
+    monkeypatch.setitem(app.methods, "vector", ("Тест", lambda q, k: rag.CHUNKS[:k]))
+    result = client.post("/api/ask", json={"question": "Тест"}).json()
+    assert result["generation_error"] == "HTTP 429" and len(result["sources"]) == 2
+    assert recorder["chat"].update.call_args.kwargs["level"] == "ERROR"
+    assert recorder["rag_request"].update.call_args.kwargs["level"] == "ERROR"
