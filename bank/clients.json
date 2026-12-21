@@ -1,0 +1,175 @@
+{
+  "C1": {
+    "name": "Анна",
+    "account": {
+      "id": "AC6590",
+      "package": "Standard",
+      "payroll_project": null,
+      "primary_card_id": "K319"
+    },
+    "cards": [
+      {"id":"K319","last4":"1142","type":"plastic","status":"active"}
+    ],
+    "settings": [
+      {"id":"L214","limit_minor":3000000,"period":"day","category":"purchase"},
+      {"id":"S671","category":"sms","card_id":"K319","enabled":true,"ends_on":null}
+    ],
+    "entries": [
+      {"id":"P12","card_id":"K319","type":"purchase","at":"2026-12-14T11:41","amount_minor":120000,"status":"posted","posted_at":"2026-12-14T11:41","order_id":"P1","proof_id":null},
+      {"id":"P11","card_id":"K319","type":"purchase","at":"2026-12-14T11:40","amount_minor":120000,"status":"held","order_id":"P1","proof_id":null},
+      {"id":"T1","card_id":"K319","type":"transfer","at":"2026-12-14T11:30","amount_minor":300000,"status":"scheduled","channel":"card","recipient":"other","bank":"Вектор","scheduled_for":"2026-12-15T10:00"},
+      {"id":"A1","card_id":"K319","type":"withdrawal","at":"2026-12-14T09:10","amount_minor":500000,"status":"debited","owner":"Горизонт","address":"Казань, ул. Сосновая, 7","device":"H107"},
+      {"id":"D11","card_id":"K319","type":"purchase","at":"2026-12-14T07:25","amount_minor":120000,"status":"posted","posted_at":"2026-12-14T07:25","order_id":"Z1"},
+      {"id":"W12","card_id":"K319","type":"withdrawal","at":"2026-12-06T11:25","amount_minor":600000,"status":"posted","posted_at":"2026-12-06T11:25","owner":"Горизонт"},
+      {"id":"W11","card_id":"K319","type":"withdrawal","at":"2026-12-05T11:25","amount_minor":2500000,"status":"posted","posted_at":"2026-12-05T11:25","owner":"Вектор"},
+      {"id":"W10","card_id":"K319","type":"withdrawal","at":"2026-12-04T11:25","amount_minor":1500000,"status":"posted","posted_at":"2026-12-04T11:25","owner":"Север"},
+      {"id":"F12","card_id":"K319","type":"transfer","at":"2026-12-03T10:05","amount_minor":40000000,"status":"executed","channel":"phone","recipient":"self","bank":"Вектор"},
+      {"id":"F11","card_id":"K319","type":"transfer","at":"2026-12-02T10:05","amount_minor":500000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"F10","card_id":"K319","type":"transfer","at":"2026-12-01T10:05","amount_minor":300000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"N15","card_id":"K319","type":"purchase","at":"2026-11-30T22:17","amount_minor":310000,"status":"posted","posted_at":"2026-12-01T08:00"},
+      {"id":"N13","card_id":"K319","type":"refund","at":"2026-11-22T13:41","amount_minor":60000,"status":"posted","posted_at":"2026-11-22T13:41","original_id":"N12"},
+      {"id":"N12","card_id":"K319","type":"purchase","at":"2026-11-10T18:35","amount_minor":610000,"status":"posted","posted_at":"2026-11-10T18:35"},
+      {"id":"N11","card_id":"K319","type":"purchase","at":"2026-10-31T20:04","amount_minor":230000,"status":"posted","posted_at":"2026-11-01T10:00"}
+    ],
+    "requests": []
+  },
+  "C2": {
+    "name": "Борис",
+    "account": {
+      "id": "AC4377",
+      "package": "Standard",
+      "payroll_project": "Старт",
+      "primary_card_id": "K205"
+    },
+    "cards": [
+      {"id":"K205","last4":"2210","type":"plastic","status":"active"},
+      {"id":"K483","last4":"2279","type":"plastic","status":"active"}
+    ],
+    "settings": [
+      {"id":"L287","limit_minor":2000000,"period":"day","category":"purchase"},
+      {"id":"S693","category":"sms","card_id":"K205","enabled":true,"ends_on":"2026-12-31"}
+    ],
+    "entries": [
+      {"id":"P22","card_id":"K205","type":"purchase","at":"2026-12-14T11:41","amount_minor":180000,"status":"posted","posted_at":"2026-12-14T11:41","order_id":"P2","proof_id":null},
+      {"id":"P21","card_id":"K205","type":"purchase","at":"2026-12-14T11:40","amount_minor":180000,"status":"posted","posted_at":"2026-12-14T11:40","order_id":"P2","proof_id":null},
+      {"id":"T2","card_id":"K205","type":"transfer","at":"2026-12-14T10:00","amount_minor":450000,"status":"processing","channel":"card","recipient":"other","bank":"Вектор"},
+      {"id":"A2","card_id":"K483","type":"withdrawal","at":"2026-12-14T08:20","amount_minor":700000,"status":"debited","owner":"Север","address":null,"device":null},
+      {"id":"D21","card_id":"K205","type":"purchase","at":"2026-12-14T07:25","amount_minor":990000,"status":"posted","posted_at":"2026-12-14T07:25","order_id":"Z2"},
+      {"id":"W22","card_id":"K205","type":"withdrawal","at":"2026-12-06T11:25","amount_minor":600000,"status":"posted","posted_at":"2026-12-06T11:25","owner":"Горизонт"},
+      {"id":"W21","card_id":"K483","type":"withdrawal","at":"2026-12-05T11:25","amount_minor":3500000,"status":"posted","posted_at":"2026-12-05T11:25","owner":"Вектор"},
+      {"id":"W20","card_id":"K205","type":"withdrawal","at":"2026-12-04T11:25","amount_minor":1500000,"status":"posted","posted_at":"2026-12-04T11:25","owner":"Север"},
+      {"id":"F22","card_id":"K205","type":"transfer","at":"2026-12-03T10:05","amount_minor":45000000,"status":"executed","channel":"phone","recipient":"self","bank":"Вектор"},
+      {"id":"F21","card_id":"K205","type":"transfer","at":"2026-12-02T10:05","amount_minor":1700000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"F20","card_id":"K205","type":"transfer","at":"2026-12-01T10:05","amount_minor":300000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"N25","card_id":"K205","type":"purchase","at":"2026-11-30T22:17","amount_minor":310000,"status":"posted","posted_at":"2026-12-01T08:00"},
+      {"id":"N24","card_id":"K205","type":"salary","at":"2026-11-25T10:45","amount_minor":8650000,"status":"posted","posted_at":"2026-11-25T10:45"},
+      {"id":"N22","card_id":"K483","type":"purchase","at":"2026-11-10T18:35","amount_minor":460000,"status":"posted","posted_at":"2026-11-10T18:35"},
+      {"id":"N21","card_id":"K205","type":"purchase","at":"2026-10-31T20:04","amount_minor":230000,"status":"posted","posted_at":"2026-11-01T10:00"}
+    ],
+    "requests": []
+  },
+  "C3": {
+    "name": "Вера",
+    "account": {
+      "id": "AC1982",
+      "package": "Premium",
+      "payroll_project": null,
+      "primary_card_id": "K731"
+    },
+    "cards": [
+      {"id":"K731","last4":"3361","type":"plastic","status":"active"}
+    ],
+    "settings": [
+      {"id":"L360","limit_minor":5000000,"period":"day","category":"purchase"},
+      {"id":"S715","category":"sms","card_id":"K731","enabled":true,"ends_on":null}
+    ],
+    "entries": [
+      {"id":"P32","card_id":"K731","type":"purchase","at":"2026-12-14T11:41","amount_minor":230000,"status":"posted","posted_at":"2026-12-14T11:41","order_id":"P3","proof_id":"DOC37"},
+      {"id":"P31","card_id":"K731","type":"purchase","at":"2026-12-14T11:40","amount_minor":230000,"status":"posted","posted_at":"2026-12-14T11:40","order_id":"P3","proof_id":"DOC37"},
+      {"id":"A3","card_id":"K731","type":"withdrawal","at":"2026-12-14T11:05","amount_minor":1000000,"status":"debited","owner":"Маяк","address":"Пермь, ул. Берёзовая, 9","device":"M309"},
+      {"id":"D31","card_id":"K731","type":"purchase","at":"2026-12-14T07:25","amount_minor":1540000,"status":"posted","posted_at":"2026-12-14T07:25","order_id":"Z3"},
+      {"id":"T3","card_id":"K731","type":"transfer","at":"2026-12-13T10:00","amount_minor":600000,"status":"processing","channel":"card","recipient":"other","bank":"Вектор"},
+      {"id":"W32","card_id":"K731","type":"withdrawal","at":"2026-12-06T11:25","amount_minor":600000,"status":"posted","posted_at":"2026-12-06T11:25","owner":"Горизонт"},
+      {"id":"W31","card_id":"K731","type":"withdrawal","at":"2026-12-05T11:25","amount_minor":15500000,"status":"posted","posted_at":"2026-12-05T11:25","owner":"Вектор"},
+      {"id":"W30","card_id":"K731","type":"withdrawal","at":"2026-12-04T11:25","amount_minor":1500000,"status":"posted","posted_at":"2026-12-04T11:25","owner":"Север"},
+      {"id":"F32","card_id":"K731","type":"transfer","at":"2026-12-03T10:05","amount_minor":47500000,"status":"executed","channel":"phone","recipient":"self","bank":"Вектор"},
+      {"id":"F31","card_id":"K731","type":"transfer","at":"2026-12-02T10:05","amount_minor":9200000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"F30","card_id":"K731","type":"transfer","at":"2026-12-01T10:05","amount_minor":300000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"N35","card_id":"K731","type":"purchase","at":"2026-11-30T22:17","amount_minor":310000,"status":"posted","posted_at":"2026-12-01T08:00"},
+      {"id":"N33","card_id":"K731","type":"refund","at":"2026-11-22T13:41","amount_minor":450000,"status":"posted","posted_at":"2026-11-22T13:41","original_id":"N32"},
+      {"id":"N32","card_id":"K731","type":"purchase","at":"2026-11-10T18:35","amount_minor":7970000,"status":"posted","posted_at":"2026-11-10T18:35"},
+      {"id":"N31","card_id":"K731","type":"purchase","at":"2026-10-31T20:04","amount_minor":230000,"status":"posted","posted_at":"2026-11-01T10:00"}
+    ],
+    "requests": []
+  },
+  "C4": {
+    "name": "Денис",
+    "account": {
+      "id": "AC8813",
+      "package": "Premium",
+      "payroll_project": null,
+      "primary_card_id": "K896"
+    },
+    "cards": [
+      {"id":"K896","last4":"4405","type":"virtual","status":"active"},
+      {"id":"K162","last4":"4498","type":"plastic","status":"blocked"}
+    ],
+    "settings": [
+      {"id":"L433","limit_minor":4000000,"period":"day","category":"purchase"},
+      {"id":"S737","category":"sms","card_id":"K896","enabled":false,"ends_on":null}
+    ],
+    "entries": [
+      {"id":"P42","card_id":"K896","type":"purchase","at":"2026-12-14T11:41","amount_minor":370000,"status":"posted","posted_at":"2026-12-14T11:41","order_id":"P4","proof_id":"DOC47"},
+      {"id":"P41","card_id":"K896","type":"purchase","at":"2026-12-14T11:40","amount_minor":370000,"status":"posted","posted_at":"2026-12-14T11:40","order_id":"P4","proof_id":"DOC47"},
+      {"id":"T4","card_id":"K896","type":"transfer","at":"2026-12-14T09:00","amount_minor":500000,"status":"executed","channel":"card","recipient":"other","bank":"Вектор"},
+      {"id":"D41","card_id":"K896","type":"purchase","at":"2026-12-14T07:25","amount_minor":1960000,"status":"posted","posted_at":"2026-12-14T07:25","order_id":"Z4"},
+      {"id":"A4","card_id":"K162","type":"withdrawal","at":"2026-12-11T13:15","amount_minor":300000,"status":"debited","owner":"Горизонт","address":"Казань, ул. Полевая, 2","device":"H402"},
+      {"id":"W42","card_id":"K896","type":"withdrawal","at":"2026-12-06T11:25","amount_minor":600000,"status":"posted","posted_at":"2026-12-06T11:25","owner":"Горизонт"},
+      {"id":"W41","card_id":"K162","type":"withdrawal","at":"2026-12-05T11:25","amount_minor":17500000,"status":"posted","posted_at":"2026-12-05T11:25","owner":"Вектор"},
+      {"id":"W40","card_id":"K896","type":"withdrawal","at":"2026-12-04T11:25","amount_minor":1500000,"status":"posted","posted_at":"2026-12-04T11:25","owner":"Север"},
+      {"id":"F42","card_id":"K896","type":"transfer","at":"2026-12-03T10:05","amount_minor":50000000,"status":"executed","channel":"phone","recipient":"self","bank":"Вектор"},
+      {"id":"F41","card_id":"K896","type":"transfer","at":"2026-12-02T10:05","amount_minor":10200000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"F40","card_id":"K896","type":"transfer","at":"2026-12-01T10:05","amount_minor":300000,"status":"executed","channel":"phone","recipient":"other","bank":"Вектор"},
+      {"id":"N45","card_id":"K896","type":"purchase","at":"2026-11-30T22:17","amount_minor":310000,"status":"posted","posted_at":"2026-12-01T08:00"},
+      {"id":"N43","card_id":"K162","type":"refund","at":"2026-11-22T13:41","amount_minor":400000,"status":"posted","posted_at":"2026-11-22T13:41","original_id":"N42"},
+      {"id":"N42","card_id":"K162","type":"purchase","at":"2026-11-10T18:35","amount_minor":8170000,"status":"posted","posted_at":"2026-11-10T18:35"},
+      {"id":"N41","card_id":"K896","type":"purchase","at":"2026-10-31T20:04","amount_minor":230000,"status":"posted","posted_at":"2026-11-01T10:00"}
+    ],
+    "requests": [
+      {
+        "id": "DR1",
+        "client_id": "C4",
+        "account_id": "AC8813",
+        "status": "approved",
+        "resource": "cases",
+        "body": {
+          "queue": "disputes",
+          "reason": "duplicate",
+          "entry_ids": [
+            "P41",
+            "P42"
+          ],
+          "proof_id": "DOC47"
+        },
+        "case_id": "R41",
+        "registered": "2026-12-14"
+      },
+      {
+        "id": "DR2",
+        "client_id": "C4",
+        "account_id": "AC8813",
+        "status": "approved",
+        "resource": "cases",
+        "body": {
+          "queue": "atm",
+          "reason": "no_cash",
+          "entry_ids": [
+            "A4"
+          ]
+        },
+        "case_id": "R42",
+        "registered": "2026-12-11"
+      }
+    ]
+  }
+}
