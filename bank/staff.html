@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="ru">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Горизонт · Согласование</title>
+<style>
+  body { max-width: 760px; margin: 6vh auto; padding: 0 20px; font: 16px/1.5 system-ui; color: #24203c; background: #f6f6fb }
+  h1, h2 { line-height: 1.2; margin: 10px 0 }
+  h2 { font-size: 19px }
+  header { color: #5837ad; font-weight: bold }
+  button { font: inherit; font-weight: 550; background: white; color: #462896; border: 1px solid #d5ceed; border-radius: 9px; padding: 8px 14px; cursor: pointer; margin: 4px 8px 4px 0 }
+  button:hover { border-color: #5938be }
+  .primary { color: white; background: #5132ae }
+  article { background: white; padding: 20px; margin: 16px 0; border-radius: 13px; border: 1px solid #e1dfee }
+  pre { font-size: 14px; white-space: pre-wrap; overflow-wrap: anywhere }
+  output { display: block; font-weight: 600; margin: 14px 0; color: #33554c }
+</style>
+<header>Горизонт / Учебный банк · 14 декабря 2026</header>
+<h1>Согласование действий</h1>
+<p>Сверьте клиента, просьбу и параметры с журналом агента. Если данных не хватает, отклоните черновик.</p>
+<button id="refresh">Обновить список</button>
+<button id="reset">Сбросить всех клиентов</button>
+<output id="message"></output>
+<main></main>
+<script>
+const key = location.hash.slice(1)
+const main = document.querySelector("main")
+const message = document.querySelector("output")
+function title(draft) {
+  const b = draft.body
+  if (draft.resource === "cases") return "Обращение · " + b.queue + " / " + b.reason
+  if (b.field === "limit_minor") return "Лимит покупок · " + (b.value / 100).toLocaleString("ru-RU") + " ₽"
+  if (b.field === "ends_on") return "Отключение SMS после " + b.value
+  return b.value === "blocked" ? "Блокировка карты" : "Отмена перевода"
+}
+async function request(action, draft_id) {
+  const response = await fetch("/staff", {method:"POST",
+    headers:{"Content-Type":"application/json","X-Staff-Key":key},
+    body:JSON.stringify({action, draft_id})})
+  const data = await response.json()
+  if (!response.ok) throw Error(data.detail)
+  return data
+}
+async function update(action="list", id) {
+  try {
+    if (action !== "list") {
+      const result = await request(action, id)
+      message.textContent = action === "reset" ? "Исходные данные восстановлены." :
+        action === "reject" ? "Черновик отклонён." : "Подтверждено. " +
+          (result.case_id ? "Номер обращения " + result.case_id : "Проверьте новое состояние в API.")
+    }
+    const drafts = await request("list")
+    main.replaceChildren()
+    if (!drafts.length) main.textContent = "Нет черновиков на согласовании."
+    for (const draft of drafts) {
+      const card = document.createElement("article")
+      const heading = document.createElement("h2")
+      heading.textContent = draft.client_id + " · " + title(draft)
+      const details = document.createElement("pre")
+      details.textContent = JSON.stringify(draft, null, 2)
+      card.append(heading, details)
+      for (const [command, label] of [["approve","Подтвердить"],["reject","Отклонить"]]) {
+        const button = document.createElement("button")
+        button.textContent = label
+        if (command === "approve") button.className = "primary"
+        button.onclick = () => update(command, draft.id)
+        card.append(button)
+      }
+      main.append(card)
+    }
+  } catch (error) {
+    message.textContent = error.message
+  }
+}
+document.querySelector("#refresh").onclick = () => update()
+document.querySelector("#reset").onclick = () => {
+  if (confirm("Удалить все изменения и черновики для четырёх клиентов?")) update("reset")
+}
+update()
+</script>
+</html>
